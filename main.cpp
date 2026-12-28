@@ -1,35 +1,35 @@
 #include "log.hpp"
 
 void arglessNoReturn() {
-    Log::trace(Log::Traceable{[] {}});
+    Log::trace()([] {});
 };
 
 int arglessReturn() {
-    return Log::trace(Log::Traceable{[] { return 1; }});
+    return Log::trace()([] { return 1; });
 };
 
 void argNoReturn(int arg) {
-    Log::trace(Log::Traceable{[](int arg) {}}, 1);
+    return Log::trace()([](int arg) {}, arg);
 };
 
 int argReturn(int arg) {
-    return Log::trace(Log::Traceable{[](int arg) { return arg * 2; }}, 1);
+    return Log::trace()([](int arg) { return arg * 2; }, arg);
 }
 
 void nestedArglessNoReturn() {
-    Log::trace(Log::Traceable{[] { arglessNoReturn(); }});
+    Log::trace()(arglessNoReturn);
 };
 
 int nestedArglessReturn() {
-    return Log::trace(Log::Traceable{[] { return arglessReturn(); }});
+    return Log::trace()([] { return arglessReturn(); });
 };
 
 void nestedArgNoReturn(int arg) {
-    Log::trace(Log::Traceable{[](int arg) { argNoReturn(arg * 2); }}, arg);
+    Log::trace()([](int arg) { argNoReturn(arg); }, arg * 2);
 };
 
 int nestedArgReturn(int arg) {
-    return Log::trace(Log::Traceable{[](int arg) { return argReturn(arg * 2); }}, arg);
+    return Log::trace()([](int arg) { return argReturn(arg); }, arg * 2);
 }
 
 int main() {

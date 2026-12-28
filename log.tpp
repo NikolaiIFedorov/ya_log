@@ -13,8 +13,10 @@ std::unordered_map<std::string, decltype(Log::clock.now())> Log::startTimeFromPa
 int Log::indentSize = 0;
 uint32_t Log::logCount = 0;
 
-template <typename Fn>
-Log::Traceable<Fn>::Traceable(Fn fn, std::source_location location) : fn(fn), location(location){};
+template <typename Fn, typename... WriteT>
+decltype(auto) Log::Traceable::operator()(Fn fn, WriteT... writeVal) {
+    return Log::executeTrace(location, fn, writeVal...);
+};
 
 void Log::startTrace(std::string header, std::string path) {
     startTimeFromPath[path] = clock.now();
@@ -39,6 +41,32 @@ void Log::endTrace(std::string path) {
     startTimeFromPath.erase(path);
 };
 
+template <typename Fn, typename... WriteT>
+decltype(auto) Log::executeTrace(std::source_location location, Fn fn, WriteT... writeVal) {
+    const std::string &functionName = std::string(location.function_name());
+    const std::string &fileName = std::string(location.file_name());
+    const int &line = location.line();
+    const std::string path = fileName + std::to_string(line);
+    startTrace(functionName + format(true, " called: "), path);
+
+    if constexpr (sizeof...(writeVal) > 0)
+        logIndentLine(false, format(false, " with: "), seperatePack(writeVal...));
+
+    logIndentLine(false, format(false, " at: ") + fileName + format(false, ":"), line);
+    if constexpr (std::is_void_v<std::invoke_result_t<Fn, WriteT...>>) {
+        fn(writeVal...);
+
+        endTrace(path);
+        return;
+    } else {
+        const auto returnVal = fn(writeVal...);
+        logIndentLine(false, format(false, " returned: "), returnVal);
+
+        endTrace(path);
+        return returnVal;
+    }
+};
+
 template <typename... Msg> void Log::logIndentLine(bool header, Msg... msg) {
     std::cout << "\n" << std::string(indentSize * 2, ' ');
     if (!header)
@@ -60,28 +88,6 @@ template <typename... Msg> std::string Log::format(bool header, Msg... msg) {
     return (header ? std::string("\033[4m") : std::string("")) + "\033[2m" + out.str() + "\033[0m";
 }
 
-template <typename Fn, typename... WriteT>
-std::invoke_result_t<Fn, WriteT...> Log::trace(Traceable<Fn> traceable, WriteT... writeVal) {
-    const std::string &functionName = std::string(traceable.location.function_name());
-    const std::string &fileName = std::string(traceable.location.file_name());
-    const int &line = traceable.location.line();
-    const std::string path = fileName + std::to_string(line);
-    startTrace(functionName + format(true, " called: "), path);
-
-    if constexpr (sizeof...(writeVal) > 0)
-        logIndentLine(false, format(false, " with: "), seperatePack(writeVal...));
-
-    logIndentLine(false, format(false, " at: ") + fileName + format(false, ":"), line);
-    if constexpr (std::is_void_v<std::invoke_result_t<Fn, WriteT...>>) {
-        traceable.fn(writeVal...);
-
-        endTrace(path);
-        return;
-    } else {
-        const auto returnVal = traceable.fn(writeVal...);
-        logIndentLine(false, format(false, " returned: "), returnVal);
-
-        endTrace(path);
-        return returnVal;
-    }
+Log::Traceable Log::trace(std::source_location location) {
+    return Traceable(location);
 }
