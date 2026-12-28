@@ -1,0 +1,8 @@
+[
+{
+  "directory": "/Users/nikolnotai/Documents/test/build",
+  "command": "/usr/bin/clang++   -g -std=gnu++2b -arch arm64 -o CMakeFiles/test.dir/main.cpp.o -c /Users/nikolnotai/Documents/test/main.cpp",
+  "file": "/Users/nikolnotai/Documents/test/main.cpp",
+  "output": "CMakeFiles/test.dir/main.cpp.o"
+}
+]
