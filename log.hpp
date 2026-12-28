@@ -2,7 +2,9 @@
 
 #include <chrono>
 #include <source_location>
+#include <string>
 #include <type_traits>
+#include <unordered_map>
 
 struct Log {
   public:
@@ -18,13 +20,13 @@ struct Log {
 
   private:
     static std::chrono::steady_clock clock;
-    inline static std::chrono::time_point lastLogTime = clock.now();
+    static std::unordered_map<std::string, decltype(clock.now())> startTimeFromPath;
 
     static int indentSize;
     static uint32_t logCount;
 
-    static void startTrace(std::string header);
-    static void endTrace();
+    static void startTrace(std::string header, std::string path);
+    static void endTrace(std::string path);
     template <typename... Msg> static void logIndentLine(bool header, Msg... msg);
     template <typename... Msg> static std::string seperatePack(Msg... msg);
 

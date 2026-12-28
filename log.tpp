@@ -5,28 +5,38 @@
 #include <iostream>
 #include <source_location>
 #include <sstream>
+#include <string>
 #include <type_traits>
+#include <unordered_map>
 
+std::unordered_map<std::string, decltype(Log::clock.now())> Log::startTimeFromPath = {};
 int Log::indentSize = 0;
 uint32_t Log::logCount = 0;
 
 template <typename Fn>
 Log::Traceable<Fn>::Traceable(Fn fn, std::source_location location) : fn(fn), location(location){};
 
-void Log::startTrace(std::string header) {
+void Log::startTrace(std::string header, std::string path) {
+    startTimeFromPath[path] = clock.now();
+
     logCount++;
-    const auto timeDiff =
-        std::chrono::duration_cast<std::chrono::milliseconds>(clock.now() - lastLogTime);
-    logIndentLine(true, format(true, "[", logCount, "][", timeDiff.count(), "ms] ") + header);
+    logIndentLine(true, format(true, "[", logCount, "]") + header);
 
     indentSize++;
-    lastLogTime = clock.now();
 };
 
-void Log::endTrace() {
+void Log::endTrace(std::string path) {
+    const int duration = std::chrono::duration_cast<std::chrono::milliseconds>(
+                             clock.now() - startTimeFromPath.at(path))
+                             .count();
+
+    logIndentLine(false, format(false, " runtime: "), duration, format(false, "ms"));
+
     indentSize--;
     if (indentSize == 0)
         std::cout << "\n";
+
+    startTimeFromPath.erase(path);
 };
 
 template <typename... Msg> void Log::logIndentLine(bool header, Msg... msg) {
@@ -53,10 +63,10 @@ template <typename... Msg> std::string Log::format(bool header, Msg... msg) {
 template <typename Fn, typename... WriteT>
 std::invoke_result_t<Fn, WriteT...> Log::trace(Traceable<Fn> traceable, WriteT... writeVal) {
     const std::string &functionName = std::string(traceable.location.function_name());
-    startTrace(functionName + format(true, " called: "));
-
     const std::string &fileName = std::string(traceable.location.file_name());
     const int &line = traceable.location.line();
+    const std::string path = fileName + std::to_string(line);
+    startTrace(functionName + format(true, " called: "), path);
 
     if constexpr (sizeof...(writeVal) > 0)
         logIndentLine(false, format(false, " with: "), seperatePack(writeVal...));
@@ -65,13 +75,13 @@ std::invoke_result_t<Fn, WriteT...> Log::trace(Traceable<Fn> traceable, WriteT..
     if constexpr (std::is_void_v<std::invoke_result_t<Fn, WriteT...>>) {
         traceable.fn(writeVal...);
 
-        endTrace();
+        endTrace(path);
         return;
     } else {
         const auto returnVal = traceable.fn(writeVal...);
         logIndentLine(false, format(false, " returned: "), returnVal);
 
-        endTrace();
+        endTrace(path);
         return returnVal;
     }
 }
